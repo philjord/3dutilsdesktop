@@ -1,4 +1,4 @@
-package nifbullet.util;
+package nif.gui;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -26,8 +26,8 @@ import bsa.source.BsaTextureSource;
 import nativeLinker.LWJGLLinker;
 import nif.NifToJ3d;
 import nif.appearance.NiGeometryAppearanceFactoryShader;
-import nif.gui.NifKfFileFilter;
 import nif.gui.util.ControllerInvokerThread;
+import nif.gui.util.NifKfFileFilter;
 import nifbullet.BulletNifModel;
 import nifbullet.BulletNifModelClassifier;
 import nifbullet.simple.NBSimpleModel;

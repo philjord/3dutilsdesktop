@@ -2,34 +2,31 @@ package nif.gui;
 
 import java.awt.Dimension;
 import java.awt.Toolkit;
-import java.io.File;
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.List;
-import java.util.prefs.Preferences;
-
-import javax.swing.filechooser.FileNameExtensionFilter;
 
 import org.jogamp.java3d.Alpha;
 import org.jogamp.java3d.AmbientLight;
-import org.jogamp.java3d.Behavior;
+import org.jogamp.java3d.Appearance;
 import org.jogamp.java3d.BoundingSphere;
+import org.jogamp.java3d.Bounds;
 import org.jogamp.java3d.BranchGroup;
 import org.jogamp.java3d.Canvas3D;
 import org.jogamp.java3d.DirectionalLight;
+import org.jogamp.java3d.GeometryArray;
 import org.jogamp.java3d.Group;
 import org.jogamp.java3d.JoglesPipeline;
 import org.jogamp.java3d.Light;
+import org.jogamp.java3d.LineArray;
 import org.jogamp.java3d.Node;
 import org.jogamp.java3d.PointLight;
 import org.jogamp.java3d.RotationInterpolator;
+import org.jogamp.java3d.Shape3D;
 import org.jogamp.java3d.SpotLight;
 import org.jogamp.java3d.Transform3D;
 import org.jogamp.java3d.TransformGroup;
-import org.jogamp.java3d.WakeupCondition;
-import org.jogamp.java3d.WakeupCriterion;
-import org.jogamp.java3d.WakeupOnElapsedFrames;
 import org.jogamp.java3d.utils.shader.Cube;
+import org.jogamp.java3d.utils.shader.SimpleShaderAppearance;
 import org.jogamp.java3d.utils.universe.SimpleUniverse;
 import org.jogamp.vecmath.Color3f;
 import org.jogamp.vecmath.Point3d;
@@ -59,7 +56,6 @@ import nif.j3d.particles.J3dNiParticleSystem;
 import nif.shader.NiGeometryAppearanceShader;
 import texture.CompressedTextureLoaderExt;
 import tools.QueryProperties;
-import tools.swing.DetailsFileChooser;
 import tools3d.camera.simple.MyKeyboardMover;
 import tools3d.camera.simple.SimpleCameraHandler;
 import tools3d.utils.scenegraph.SpinTransform;
@@ -68,21 +64,23 @@ import utils.PerFrameUpdateBehavior.CallBack;
 import utils.source.MaterialsSource;
 import utils.source.MeshSource;
 import utils.source.TextureSource;
-import utils.source.file.FileMediaRoots;
-import utils.source.file.FileMeshSource;
 
-public class NifDisplayTester {
+public class JNifSkope {
 	public static boolean				ADD_LIGHT_LOCATION_BOX	= true;
-	private SimpleCameraHandler			simpleCameraHandler;
+	protected SimpleCameraHandler			simpleCameraHandler;
 	private MyKeyboardMover				modelKeyboardMover;
 
 	private TransformGroup				spinTransformGroup		= new TransformGroup();
 
 	private TransformGroup				rotateTransformGroup	= new TransformGroup();
 
-	// used for debug moving the model about a bit
 	private TransformGroup				modelTransformGroup		= new TransformGroup();
-	private BranchGroup					modelGroup				= new BranchGroup();
+	protected BranchGroup					modelGroup				= new BranchGroup();
+
+	private TransformGroup				light1CenterTrans;
+	private TransformGroup				light1RadiusTrans;
+	private TransformGroup				light2CenterTrans;
+	private TransformGroup				light2RadiusTrans;
 
 	private SpinTransform				spinTransform;
 
@@ -94,18 +92,21 @@ public class NifDisplayTester {
 
 	private boolean						spin					= false;
 
-	private SimpleUniverse				simpleUniverse;
+	protected SimpleUniverse			simpleUniverse;
+
+	private BranchGroup					rootGroup				= new BranchGroup();
+	private TransformGroup				rootTransformGroup		= new TransformGroup();
 
 	private AmbientLight				ambLight;
 	private DirectionalLight			dirLight;
 	private PointLight					pointLight;
 	private SpotLight					spotLight;
 
-	private static MeshSource			meshSource				= null;
-	private static TextureSource		textureSource			= null;
+	protected static MeshSource			meshSource				= null;
+	protected static TextureSource		textureSource			= null;
 	private static BsaMaterialsSource	materialsSource			= null;
 
-	public NifDisplayTester(BSAFileSetWithStatus parentBsaFileSet) {
+	public JNifSkope(BSAFileSetWithStatus parentBsaFileSet) {
 
 		// FIXME: the holding of context may add speed but it causes the pipeline to not call releaseContext on each update pass
 		// on the GLWindow Surface so the GLWindow setVisible(false) won't remove it
@@ -119,14 +120,12 @@ public class NifDisplayTester {
 		NifToJ3d.SUPPRESS_EXCEPTIONS = false;
 
 		NiGeometryAppearanceFactoryShader.setAsDefault();
-		//FileMediaRoots.setMediaRoots(new String[]{"E:\\Java\\dsstexturesconvert"});
 
 		// only load resources once 
 		if (textureSource == null) {
 			BSAFileSetWithStatus bsaFileSet;
 			if (parentBsaFileSet == null) {
 				//Test for android
-				//BSArchiveSet bsaFileSet = new BSArchiveSet(new String[] { "F:\\game_media\\Oblivion" }, true, false);
 				bsaFileSet = new BSAFileSetWithStatus(new String[] { //
 					"D:\\game_media\\Morrowind", //use the newer one with a few bits extra in it
 					"D:\\game_media\\Oblivion", //
@@ -156,31 +155,7 @@ public class NifDisplayTester {
 
 		NiGeometryAppearanceShader.OUTPUT_BINDINGS = true;
 
-		//win.setVisible(true);
-		//win.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
-
 		final Canvas3D canvas3D = new Canvas3D();
-		canvas3D.getGLWindow().addKeyListener(new KeyAdapter() {
-			@Override
-			public void keyPressed(KeyEvent e) {
-				if (e.getKeyCode() == KeyEvent.VK_ESCAPE) {
-					canvas3D.removeNotify();
-				} else if (e.getKeyCode() == KeyEvent.VK_1) {
-					ambLight.setEnable(!ambLight.getEnable());
-					System.out.println("ambLight " + ambLight.getEnable());
-				} else if (e.getKeyCode() == KeyEvent.VK_2) {
-					dirLight.setEnable(!dirLight.getEnable());
-					System.out.println("dirLight " + dirLight.getEnable());
-				} else if (e.getKeyCode() == KeyEvent.VK_3) {
-					pointLight.setEnable(!pointLight.getEnable());
-					System.out.println("pointLight " + pointLight.getEnable());
-				} else if (e.getKeyCode() == KeyEvent.VK_4) {
-					spotLight.setEnable(!spotLight.getEnable());
-					System.out.println("spotLight " + spotLight.getEnable());
-				}
-
-			}
-		});
 
 		canvas3D.getGLWindow().addWindowListener(new WindowAdapter() {
 			@Override
@@ -209,6 +184,9 @@ public class NifDisplayTester {
 
 		canvas3D.addNotify();
 
+		rootGroup.setCapability(Group.ALLOW_CHILDREN_EXTEND);
+		rootGroup.setCapability(Group.ALLOW_CHILDREN_WRITE);
+
 		spinTransformGroup.setCapability(TransformGroup.ALLOW_TRANSFORM_READ);
 		spinTransformGroup.setCapability(TransformGroup.ALLOW_TRANSFORM_WRITE);
 		spinTransformGroup.addChild(modelTransformGroup);
@@ -224,27 +202,38 @@ public class NifDisplayTester {
 		modelGroup.setCapability(Group.ALLOW_CHILDREN_WRITE);
 
 		simpleCameraHandler = new SimpleCameraHandler(simpleUniverse.getViewingPlatform(), simpleUniverse.getCanvas(),
-				modelGroup, rotateTransformGroup, false);
+				modelGroup, rootTransformGroup, rotateTransformGroup, false);
 
+		//FIXME: I need to closely match the nifskope lighting options, including no lighting etc!
+
+		//NOTE!! this MUST match NifSkope for ease of shader comparision
 		// Create ambient light	and add it
-		Color3f alColor = new Color3f(0.5f, 0.5f, 0.5f);
+		Color3f alColor = new Color3f(0.1f, 0.1f, 0.1f);//middle of slider seems pretty dark to me
 		ambLight = new AmbientLight(true, alColor);
 		ambLight.setCapability(Light.ALLOW_INFLUENCING_BOUNDS_WRITE);
 		ambLight.setCapability(Light.ALLOW_STATE_WRITE);
 		ambLight.setEnable(true);
 		ambLight.setInfluencingBounds(new BoundingSphere(new Point3d(0.0, 0.0, 0.0), Double.POSITIVE_INFINITY));
 
-		Color3f dlColor = new Color3f(0.9f, 0.9f, 0.85f);//slightly yellow
-		dirLight = new DirectionalLight(true, dlColor, new Vector3f(0f, -1f, 0f));
+		//FIXME: a dir light must always have a fixed dir why is it moving on this damn test
+		//FIXME: recall normals code in shader not touched, possibly that's fine
+
+		//Ok so by the look of it, NifSkope default spins the whole world, camera still
+		// but with walk mode on you can move about the scene
+		// the Frontal Lighting in NifSkope is a light from the camera not fixed to grid
+		// but non-Frontal Light is an overhead light attached to grid
+		// interestingly the LightDir color suggest overhead is from forward, but the light result is above
+
+		//NOTE!! this MUST match NifSkope for ease of shader comparison
+		Color3f dlColor = new Color3f(0.5f, 0.5f, 0.5f);//middle of the slider
+		dirLight = new DirectionalLight(true, dlColor, new Vector3f(0f, 1f, 0f)); // debug this is position not direction
 		dirLight.setCapability(Light.ALLOW_INFLUENCING_BOUNDS_WRITE);
 		dirLight.setCapability(Light.ALLOW_STATE_WRITE);
 		dirLight.setEnable(true);
 		dirLight.setInfluencingBounds(new BoundingSphere(new Point3d(0.0, 0.0, 0.0), Double.POSITIVE_INFINITY));
 
-		BranchGroup bg = new BranchGroup();
-
-		bg.addChild(ambLight);
-		bg.addChild(dirLight);
+		rootGroup.addChild(ambLight);
+		rootGroup.addChild(dirLight);
 
 		//static point light
 		/*Color3f plColor = new Color3f(1.0f, 0.95f, 0.95f);
@@ -262,86 +251,92 @@ public class NifDisplayTester {
 		bg.addChild(tg);*/
 
 		// Create a spinning point light		
-		TransformGroup l1RotTrans = new TransformGroup();
-		l1RotTrans.setCapability(TransformGroup.ALLOW_TRANSFORM_WRITE);
-		Transform3D t2 = new Transform3D();
-		Vector3f lPos1 = new Vector3f(0.0f, 0.0f, 2.0f);
-		t2.set(lPos1);
-		TransformGroup l1Trans = new TransformGroup(t2);
-		l1RotTrans.addChild(l1Trans);
-
-		Color3f lColor1 = new Color3f(0.6f, 0.6f, 0.9f);
+		Color3f lColor1 = new Color3f(0.6f, 0.6f, 0.9f);//blueish
 		pointLight = new PointLight(true, lColor1, new Point3f(0f, 0f, 0f), new Point3f(0f, 1.1f, 0f));
 		pointLight.setCapability(Light.ALLOW_INFLUENCING_BOUNDS_WRITE);
 		pointLight.setCapability(Light.ALLOW_STATE_WRITE);
 		pointLight.setEnable(true);
 		pointLight.setInfluencingBounds(new BoundingSphere(new Point3d(0.0, 0.0, 0.0), Double.POSITIVE_INFINITY));
-		l1Trans.addChild(pointLight);
+
+		Transform3D t2 = new Transform3D();
+		Vector3f lPos1 = new Vector3f(0.0f, 0.0f, 2.0f);
+		t2.set(lPos1);
+		light1RadiusTrans = new TransformGroup(t2);
+		light1RadiusTrans.setCapability(TransformGroup.ALLOW_TRANSFORM_WRITE);
+		light1RadiusTrans.addChild(pointLight);
 		if (ADD_LIGHT_LOCATION_BOX)
-			l1Trans.addChild(new Cube(0.01f, lColor1.x, lColor1.y, lColor1.z));
+			light1RadiusTrans.addChild(new Cube(0.05f, lColor1.x, lColor1.y, lColor1.z));
 
-		/*Appearance appL1 = new SimpleShaderAppearance(false, false);
-		ColoringAttributes caL1 = new ColoringAttributes();
-		caL1.setColor(lColor1);
-		appL1.setColoringAttributes(caL1);
-		l1Trans.addChild(new Sphere(0.02f, appL1));//oddly refuse to show anything?*/
-		//		l1Trans.addChild(new Cube(0.01f));
-
-		bg.addChild(l1RotTrans);
+		TransformGroup l1RotTrans = new TransformGroup();
+		l1RotTrans.setCapability(TransformGroup.ALLOW_TRANSFORM_WRITE);
+		l1RotTrans.addChild(light1RadiusTrans);
 
 		Transform3D yAxis = new Transform3D();
-		Alpha rotor1Alpha = new Alpha(-1, Alpha.INCREASING_ENABLE, 0, 0, 10000, 0, 0, 0, 0, 0);
+		Alpha rotor1Alpha = new Alpha(-1, Alpha.INCREASING_ENABLE, 0, 0, 11000, 0, 0, 0, 0, 0);
 		RotationInterpolator rotator1 = new RotationInterpolator(rotor1Alpha, l1RotTrans, yAxis, 0.0f,
 				(float)Math.PI * 2.0f);
 		rotator1.setSchedulingBounds(new BoundingSphere(new Point3d(0.0, 0.0, 0.0), Double.POSITIVE_INFINITY));
 		l1RotTrans.addChild(rotator1);
 
-		// Create a spinning point light		
-		TransformGroup l2RotTrans = new TransformGroup();
-		l2RotTrans.setCapability(TransformGroup.ALLOW_TRANSFORM_WRITE);
-		Transform3D t3 = new Transform3D();
-		Vector3f lPos2 = new Vector3f(0.0f, 0.0f, 2.5f);
-		t3.set(lPos2);
-		TransformGroup l2Trans = new TransformGroup(t3);
-		l2RotTrans.addChild(l2Trans);
+		light1CenterTrans = new TransformGroup();//0,0,0 default
+		light1CenterTrans.setCapability(TransformGroup.ALLOW_TRANSFORM_WRITE);
+		light1CenterTrans.addChild(l1RotTrans);
 
-		Color3f lColor2 = new Color3f(0.6f, 0.9f, 0.6f);
-		//Note default_ffp shader doesn't do spot lights yet
+		rootGroup.addChild(light1CenterTrans);
+
+		// Create a spinning spot light		
+		Color3f lColor2 = new Color3f(0.6f, 0.9f, 0.6f); //greenish
 		spotLight = new SpotLight(true, lColor2, new Point3f(0f, 0f, 0f), new Point3f(2f, 0f, 0f),
 				new Vector3f(0f, -1f, 0f), (float)(Math.PI / 8f), 48f);
 		spotLight.setCapability(Light.ALLOW_INFLUENCING_BOUNDS_WRITE);
 		spotLight.setCapability(Light.ALLOW_STATE_WRITE);
 		spotLight.setEnable(true);
 		spotLight.setInfluencingBounds(new BoundingSphere(new Point3d(0.0, 0.0, 0.0), Double.POSITIVE_INFINITY));
-		l2Trans.addChild(spotLight);
-		if (ADD_LIGHT_LOCATION_BOX)
-			l2Trans.addChild(new Cube(0.01f, lColor2.x, lColor2.y, lColor2.z));
 
-		bg.addChild(l2RotTrans);
+		Transform3D t3 = new Transform3D();
+		Vector3f lPos2 = new Vector3f(0.0f, 0.0f, 2.5f);
+		t3.set(lPos2);
+		light2RadiusTrans = new TransformGroup(t3);
+		light2RadiusTrans.setCapability(TransformGroup.ALLOW_TRANSFORM_WRITE);
+		light2RadiusTrans.addChild(spotLight);
+		if (ADD_LIGHT_LOCATION_BOX)
+			light2RadiusTrans.addChild(new Cube(0.05f, lColor2.x, lColor2.y, lColor2.z));
+
+		TransformGroup l2RotTrans = new TransformGroup();
+		l2RotTrans.setCapability(TransformGroup.ALLOW_TRANSFORM_WRITE);
+		l2RotTrans.addChild(light2RadiusTrans);
 
 		Transform3D yAxis2 = new Transform3D();
 		yAxis2.rotZ(Math.PI / 2f);
-		Alpha rotor2Alpha = new Alpha(-1, Alpha.INCREASING_ENABLE, 0, 0, 30000, 0, 0, 0, 0, 0);
+		Alpha rotor2Alpha = new Alpha(-1, Alpha.INCREASING_ENABLE, 0, 0, 7000, 0, 0, 0, 0, 0);
 		RotationInterpolator rotator2 = new RotationInterpolator(rotor2Alpha, l2RotTrans, yAxis2, 0.0f,
 				(float)Math.PI * 2.0f);
 		rotator2.setSchedulingBounds(new BoundingSphere(new Point3d(0.0, 0.0, 0.0), Double.POSITIVE_INFINITY));
 		l2RotTrans.addChild(rotator2);
 
-		bg.addChild(simpleCameraHandler);
+		light2CenterTrans = new TransformGroup();//0,0,0 default
+		light2CenterTrans.setCapability(TransformGroup.ALLOW_TRANSFORM_WRITE);
+		light2CenterTrans.addChild(l2RotTrans);
 
-		//bg.addChild(fileManageBehavior);
+		rootGroup.addChild(light2CenterTrans);
 
-		bg.addChild(spinTransformGroup);
+		rootGroup.addChild(spinTransformGroup);
 		spinTransform = new SpinTransform(spinTransformGroup, 0.5);
 		spinTransform.setEnable(false);
-		bg.addChild(spinTransform);
+		rootGroup.addChild(spinTransform);
 
-		simpleUniverse.addBranchGraph(bg);
+		rootTransformGroup.addChild(rootGroup);
+		BranchGroup topBG = new BranchGroup();
+		topBG.addChild(rootTransformGroup);
+		topBG.addChild(simpleCameraHandler);
+		simpleUniverse.addBranchGraph(topBG);
 
 		simpleUniverse.getViewer().getView().setBackClipDistance(5000);
 
 		simpleUniverse.getCanvas().getGLWindow().addKeyListener(new KeyHandler());
 	}
+
+	
 
 	public static void clearTextureSource() {
 		textureSource = null;
@@ -366,7 +361,7 @@ public class NifDisplayTester {
 		System.out.println("showHavok: " + showHavok);
 		update();
 
-		//FIXME: there should be a showoutlines api so that I can see or hide otu line for everything generally
+		//FIXME: there should be a showoutlines api so that I can see or hide outline for everything generally
 		// also show debug lines on particles on the same basis
 		J3dNiParticleSystem.setSHOW_DEBUG_LINES(showHavok);
 	}
@@ -378,20 +373,12 @@ public class NifDisplayTester {
 	}
 
 	public void showNif(String filename, MeshSource meshSource) {
-
-		try {
-			System.out.println("showNif: " + filename);
-			simpleUniverse.getCanvas().getGLWindow().setTitle("Nif: " + filename);
-			display(NifToJ3d.loadNif(filename, meshSource, textureSource));
-		} catch (Exception e) {
-			e.printStackTrace();
-		}
-
+		showNif(filename, meshSource, textureSource);
 	}
 
-	private void showNif(String filename, MeshSource meshSource, TextureSource textureSource) {
-
+	public void showNif(String filename, MeshSource meshSource, TextureSource textureSource) {
 		try {
+			System.out.println("showNif: " + filename);
 			simpleUniverse.getCanvas().getGLWindow().setTitle("Nif: " + filename);
 			display(NifToJ3d.loadNif(filename, meshSource, textureSource));
 		} catch (Exception e) {
@@ -453,7 +440,7 @@ public class NifDisplayTester {
 				controllerInvokerThread.start();
 			}
 
-			//TODO: should give each a wee transform left/right
+			//TODO: should give each a wee transform left/right, if not removePrior
 			if (removePrior)
 				modelGroup.removeAllChildren();
 
@@ -507,13 +494,48 @@ public class NifDisplayTester {
 				modelGroup.addChild(vbg);
 			}
 
-			simpleCameraHandler.viewBounds(vbg.getBounds());
+			Bounds bounds = vbg.getBounds();
+			simpleCameraHandler.viewBounds(bounds);
+
+			float boundsWidth = 5;
+			Point3d center = new Point3d();
+			if (bounds instanceof BoundingSphere) {
+				BoundingSphere boundingSphere = (BoundingSphere)bounds;
+				boundingSphere.getCenter(center);
+				// some time radius is -1 or a massive number, ignore those
+				if (boundingSphere.getRadius() < 50000 && boundingSphere.getRadius() > 0) {
+					boundsWidth = (float)(boundingSphere.getRadius());
+				} else {
+					boundsWidth = 5;
+					System.out.println("boundingSphere.getRadius() " + boundingSphere.getRadius());
+				}
+			}
+
+			// set the rotating light to be just bigger than the model, and centered on it
+			Transform3D t = new Transform3D();
+			Vector3f lPos = new Vector3f(center);
+			t.set(lPos);
+			light1CenterTrans.setTransform(t);//center
+
+			t = new Transform3D();
+			lPos = new Vector3f(0.0f, 0.0f, boundsWidth * 1.1f);
+			t.set(lPos);
+			light1RadiusTrans.setTransform(t);// outer
+
+			t = new Transform3D();
+			lPos = new Vector3f(center);
+			t.set(lPos);
+			light2CenterTrans.setTransform(t);//center
+			t = new Transform3D();
+			lPos = new Vector3f(0.0f, 0.0f, boundsWidth * 1.1f);
+			t.set(lPos);
+			light2RadiusTrans.setTransform(t);//outer
+
+			// add a simple grid
+			boundsWidth = boundsWidth < 10 ? 10 : boundsWidth;//min 20m across +10 and -10
+			rootGroup.addChild(createGrid(boundsWidth, 10));
 
 			spinTransform.setEnable(spin);
-			BranchGroup bgc = new BranchGroup();
-			bgc.setCapability(BranchGroup.ALLOW_DETACH);
-			//			bgc.addChild(new Cube(0.01f));
-			modelGroup.addChild(bgc);
 
 			//Particles are auto looping for now
 			// if a j3dparticlesystem exists fire it off
@@ -535,24 +557,151 @@ public class NifDisplayTester {
 		c.removeNotify();
 		c.getGLWindow().destroy();
 	}
+	
+	/**
+	 * 
+	 * @param gridWidth gridWidth meters across half grid (half in + and half in -)
+	 * @param gridLinesCount gridLinesCount both in positive and negative so total lines is *2+1
+	 * @return BranchGroup with a lovely grid on it
+	 */
+	private static BranchGroup createGrid(float gridWidth, int gridLinesCount) {
+
+		float lineGap = gridWidth / gridLinesCount; //(notice gridLinesCount is +- but gridWidth is used +- as well)
+
+		Shape3D grid = new Shape3D();
+		Color3f color = new Color3f(0.5f, 0.5f, 0.5f);
+		Appearance app = new SimpleShaderAppearance(color);
+		grid.setAppearance(app);
+
+		int linesCount = gridLinesCount * 2; // skipped 0,0 
+		int vertexCount = linesCount * 2 * 2; //linesCount in x then linesCount in z, by pairs
+		float[] coord = new float[vertexCount * 3];
+		float[] colors = new float[vertexCount * 4];
+
+		//not indexed notice
+		int vertexFormat = GeometryArray.COORDINATES | GeometryArray.COLOR_4 | GeometryArray.BY_REFERENCE;
+		LineArray gridGeometryArray = new LineArray(vertexCount, vertexFormat);
+
+		int idx = 0;
+		for (int x = -gridLinesCount; x <= gridLinesCount; x++) {
+			if (x != 0) {
+				coord[idx++] = x * lineGap;
+				coord[idx++] = 0;//y
+				coord[idx++] = -gridWidth;
+				coord[idx++] = x * lineGap;
+				coord[idx++] = 0;//y
+				coord[idx++] = gridWidth;
+			}
+
+		}
+		for (int z = -gridLinesCount; z <= gridLinesCount; z++) {
+			if (z != 0) {
+				coord[idx++] = -gridWidth;
+				coord[idx++] = 0;//y
+				coord[idx++] = z * lineGap;
+				coord[idx++] = gridWidth;
+				coord[idx++] = 0;//y
+				coord[idx++] = z * lineGap;
+			}
+		}
+
+		gridGeometryArray.setCoordRefFloat(coord);
+		gridGeometryArray.setColorRefFloat(colors);
+
+		grid.setGeometry(gridGeometryArray);
+
+		BranchGroup bg = new BranchGroup();
+		bg.addChild(grid);
+
+		//X line
+		grid = new Shape3D();
+		color = new Color3f(0.0f, 1.0f, 0.0f);
+		app = new SimpleShaderAppearance(color);
+		grid.setAppearance(app);
+
+		linesCount = 1; // skipped 0,0 
+		vertexCount = 2;
+		coord = new float[vertexCount * 3];
+		colors = new float[vertexCount * 4];
+
+		//not indexed notice
+		vertexFormat = GeometryArray.COORDINATES | GeometryArray.COLOR_4 | GeometryArray.BY_REFERENCE;
+		gridGeometryArray = new LineArray(vertexCount, vertexFormat);
+
+		idx = 0;
+		int x = 0;
+		coord[idx++] = x * lineGap;
+		coord[idx++] = 0;//y
+		coord[idx++] = -gridWidth;
+		coord[idx++] = x * lineGap;
+		coord[idx++] = 0;//y
+		coord[idx++] = gridWidth;
+
+		gridGeometryArray.setCoordRefFloat(coord);
+		gridGeometryArray.setColorRefFloat(colors);
+
+		grid.setGeometry(gridGeometryArray);
+
+		bg.addChild(grid);
+
+		//Z line
+		grid = new Shape3D();
+		color = new Color3f(1.0f, 0.0f, 0.0f);
+		app = new SimpleShaderAppearance(color);
+		grid.setAppearance(app);
+
+		linesCount = 1; // skipped 0,0 
+		vertexCount = 2;
+		coord = new float[vertexCount * 3];
+		colors = new float[vertexCount * 4];
+
+		//not indexed notice
+		vertexFormat = GeometryArray.COORDINATES | GeometryArray.COLOR_4 | GeometryArray.BY_REFERENCE;
+		gridGeometryArray = new LineArray(vertexCount, vertexFormat);
+
+		idx = 0;
+		int z = 0;
+		coord[idx++] = -gridWidth;
+		coord[idx++] = 0;//y
+		coord[idx++] = z * lineGap;
+		coord[idx++] = gridWidth;
+		coord[idx++] = 0;//y
+		coord[idx++] = z * lineGap;
+
+		gridGeometryArray.setCoordRefFloat(coord);
+		gridGeometryArray.setColorRefFloat(colors);
+
+		grid.setGeometry(gridGeometryArray);
+
+		bg.addChild(grid);
+
+		return bg;
+	}
 
 	private class KeyHandler extends KeyAdapter {
 
 		public KeyHandler() {
+			//System.out.println("Space toggle cycle through files");
 			System.out.println("H toggle havok display");
 			System.out.println("L toggle visual display");
 			System.out.println("J toggle spin");
 			System.out.println("K toggle animate model");
 			System.out.println("P toggle background color");
-			System.out.println("Space toggle cycle through files");
+			System.out.println("1 toggle ambient light");
+			System.out.println("2 toggle directional light");
+			System.out.println("3 toggle pointLight(blueish) light");
+			System.out.println("4 toggle spotLight(greenish) light");
+			System.out.println("5 toggle bounds of nif");
 		}
 
 		@Override
 		public void keyPressed(KeyEvent e) {
 
-			if (e.getKeyCode() == KeyEvent.VK_SPACE) {
-				toggleCycling();
-			} else if (e.getKeyCode() == KeyEvent.VK_H) {
+			//if (e.getKeyCode() == KeyEvent.VK_SPACE) {
+			//	toggleCycling();
+			//} else 
+
+			if (e.getKeyCode() == KeyEvent.VK_H) {
 				toggleHavok();
 			} else if (e.getKeyCode() == KeyEvent.VK_J) {
 				toggleSpin();
@@ -560,160 +709,25 @@ public class NifDisplayTester {
 				toggleAnimateModel();
 			} else if (e.getKeyCode() == KeyEvent.VK_L) {
 				toggleVisual();
-			}
-		}
-	}
-
-	//***************************************
-	//Below here are the older File System based methods, for cycling through directories etc
-	/**
-	 * Only used by non bsa mesh file display so mesh source is forcibly set to the file system root of file
-	 * @param f
-	 */
-	public void displayNif(File f) {
-		System.out.println("Selected file: " + f);
-
-		if (f.isDirectory()) {
-			//spinTransform.setEnable(true);
-			//processDir(f);
-			System.out.println("Bad news dir sent into display nif");
-		} else if (f.isFile()) {
-			//special single file mesh source
-			FileMediaRoots.setMediaRoots(new String[] {FileMediaRoots.splitOffMediaRoot(f.getAbsolutePath())[0]});
-			showNif(f.getAbsolutePath(), new FileMeshSource(), textureSource);
-		}
-
-		System.out.println("done");
-
-	}
-
-	private boolean					cycle				= true;
-
-	private long					currentFileLoadTime	= 0;
-
-	private FileManageBehavior		fileManageBehavior	= new FileManageBehavior();
-
-	private File					currentFileTreeRoot;
-
-	private File					nextFileTreeRoot;
-
-	private File					currentFileDisplayed;
-
-	private File					nextFileToDisplay;
-
-	public static NifDisplayTester	nifDisplay;
-
-	private static Preferences		prefs;
-
-	public static void main(String[] args) {
-		System.setProperty("sun.awt.noerasebackground", "true");
-		System.setProperty("j3d.cacheAutoComputeBounds", "true");
-		System.setProperty("j3d.defaultReadCapability", "false");
-		System.setProperty("j3d.defaultNodePickable", "false");
-		System.setProperty("j3d.defaultNodeCollidable", "false");
-
-		System.setProperty("j3d.displaylist", "false");
-
-		prefs = Preferences.userNodeForPackage(NifDisplayTester.class);
-		String baseDir = prefs.get("NifDisplayTester.baseDir", System.getProperty("user.dir"));
-
-		nifDisplay = new NifDisplayTester(null);
-
-		DetailsFileChooser dfc = new DetailsFileChooser(baseDir, new DetailsFileChooser.Listener() {
-			@Override
-			public void directorySelected(File dir) {
-				prefs.put("NifDisplayTester.baseDir", dir.getPath());
-				nifDisplay.setNextFileTreeRoot(dir);
+			} else if (e.getKeyCode() == KeyEvent.VK_ESCAPE) {
+				simpleUniverse.getCanvas().removeNotify();
+			} else if (e.getKeyCode() == KeyEvent.VK_1) {
+				ambLight.setEnable(!ambLight.getEnable());
+				System.out.println("ambLight " + ambLight.getEnable());
+			} else if (e.getKeyCode() == KeyEvent.VK_2) {
+				dirLight.setEnable(!dirLight.getEnable());
+				System.out.println("dirLight " + dirLight.getEnable());
+			} else if (e.getKeyCode() == KeyEvent.VK_3) {
+				pointLight.setEnable(!pointLight.getEnable());
+				System.out.println("pointLight(blueish) " + pointLight.getEnable());
+			} else if (e.getKeyCode() == KeyEvent.VK_4) {
+				spotLight.setEnable(!spotLight.getEnable());
+				System.out.println("spotLight(greenish) " + spotLight.getEnable());
+			} else if (e.getKeyCode() == KeyEvent.VK_5) {
+				//TODO: shows bounds of nif
+				System.out.println("TODO: shows bounds of nif");
 			}
 
-			@Override
-			public void fileSelected(File file) {
-				prefs.put("NifDisplayTester.baseDir", file.getPath());
-				nifDisplay.setNextFileToDisplay(file);
-			}
-		});
-
-		dfc.setFileFilter(new FileNameExtensionFilter("Nif", "nif", "btr"));
-
-	}
-
-	private class FileManageBehavior extends Behavior {
-
-		private WakeupCondition FPSCriterion = new WakeupOnElapsedFrames(0, false);
-
-		public FileManageBehavior() {
-
-			setSchedulingBounds(new BoundingSphere(new Point3d(0.0, 0.0, 0.0), Double.POSITIVE_INFINITY));
-			setEnable(true);
-		}
-
-		@Override
-		public void initialize() {
-			wakeupOn(FPSCriterion);
-		}
-
-		@Override
-		public void processStimulus(Iterator<WakeupCriterion> criteria) {
-			process();
-			wakeupOn(FPSCriterion);
-		}
-
-		private void process() {
-			manage();
-		}
-
-	}
-
-	private void toggleCycling() {
-		cycle = !cycle;
-		System.out.println("cycle: " + cycle);
-		/*if (cycle)
-		{
-			// awake the directory processing thread
-			synchronized (waitMonitor)
-			{
-				waitMonitor.notifyAll();
-			}
-		}*/
-	}
-
-	public void setNextFileTreeRoot(File nextFileTreeRoot) {
-		this.nextFileToDisplay = null;
-		this.nextFileTreeRoot = nextFileTreeRoot;
-	}
-
-	public void setNextFileToDisplay(File nextFileToDisplay) {
-		this.nextFileTreeRoot = null;
-		this.nextFileToDisplay = nextFileToDisplay;
-	}
-
-	private void manage() {
-
-		if (nextFileTreeRoot != null) {
-			if (!nextFileTreeRoot.equals(currentFileTreeRoot)) {
-				currentFileTreeRoot = nextFileTreeRoot;
-				currentFileDisplayed = null;
-				currentFileLoadTime = Long.MAX_VALUE;
-			}
-		} else if (currentFileTreeRoot != null) {
-			if (cycle) {
-				File[] files = currentFileTreeRoot.listFiles(new NifKfFileFilter());
-				if (files.length > 0) {
-					if (currentFileDisplayed == null) {
-						currentFileDisplayed = files[0];
-						displayNif(currentFileDisplayed);
-					} else if (System.currentTimeMillis() - currentFileLoadTime > 3000) {
-
-					}
-				}
-			}
-		} else if (nextFileToDisplay != null) {
-			if (!nextFileToDisplay.equals(currentFileDisplayed)) {
-				currentFileDisplayed = nextFileToDisplay;
-				displayNif(currentFileDisplayed);
-				nextFileToDisplay = null;
-			}
 		}
 	}
-
 }

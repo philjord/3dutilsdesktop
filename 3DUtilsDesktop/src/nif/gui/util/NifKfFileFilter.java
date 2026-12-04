@@ -1,4 +1,4 @@
-package nif.gui;
+package nif.gui.util;
 
 import java.io.File;
 import java.io.FilenameFilter;

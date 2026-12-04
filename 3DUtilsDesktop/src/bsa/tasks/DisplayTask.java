@@ -20,7 +20,7 @@ import compressedtexture.DDSImage;
 import nif.NifJ3dVisRoot;
 import nif.NifToJ3d;
 import nif.character.KfJ3dRoot;
-import nif.gui.NifDisplayTester;
+import nif.gui.JNifSkope;
 import texture.CompressedTextureLoaderExt;
 import texture.Texture2DDisplay;
 import utils.source.DummyTextureSource;
@@ -287,16 +287,16 @@ public class DisplayTask extends Thread {
 		this.sopErrOnly = false;
 	}
 
-	private static ArrayDeque<NifDisplayTester> nifDisplays = new ArrayDeque<NifDisplayTester>();
+	private static ArrayDeque<JNifSkope> nifDisplays = new ArrayDeque<JNifSkope>();
 
-	private NifDisplayTester getNifDisplayer() {
+	private JNifSkope getNifDisplayer() {
 
 		// up to 5
 		while (nifDisplays.size() > MAX_NIF_CANVAS3D_VISIBLE - 1) {
-			NifDisplayTester ndt = nifDisplays.removeFirst();
+			JNifSkope ndt = nifDisplays.removeFirst();
 			ndt.close();
 		}
-		NifDisplayTester nifDisplay = new NifDisplayTester(bsaFileSet);
+		JNifSkope nifDisplay = new JNifSkope(bsaFileSet);
 		nifDisplays.addLast(nifDisplay);
 
 		return nifDisplay;

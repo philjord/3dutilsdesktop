@@ -53,10 +53,10 @@ import bsa.tasks.DisplayTask;
 import bsaio.ArchiveEntry;
 import bsaio.displayables.Displayable;
 import nif.NifToJ3d;
-import nif.gui.KfDisplayTester;
-import nif.gui.NifDisplayTester;
+import nif.gui.JNifSkopeAnim;
+import nif.gui.NifBulletDisplay;
+import nif.gui.JNifSkope;
 import nif.j3d.particles.J3dNiParticleSystem;
-import nifbullet.util.NifBulletDisplay;
 import scrollsexplorer.simpleclient.settings.SetBethFoldersDialog;
 import texture.CompressedTextureLoaderExt;
 import tools.swing.DetailsFileChooser;
@@ -632,7 +632,7 @@ public class BSADisplayFrame extends JFrame implements ActionListener, ItemListe
 					System.out.println("No skins selectd animating bones only");
 				}
 
-				KfDisplayTester kfDisplayTester = getKfDisplayer();
+				JNifSkopeAnim kfDisplayTester = getKfDisplayer();
 
 				if (!isMorrowind) {
 					if (animationToDisplay != null) {
@@ -662,16 +662,16 @@ public class BSADisplayFrame extends JFrame implements ActionListener, ItemListe
 
 	//This code set is similar to the DisplayTask which manages Nif Display windows
 	private static final int					MAX_KF_CANVAS3D_VISIBLE	= 3;
-	private static ArrayDeque<KfDisplayTester>	kfDisplays				= new ArrayDeque<KfDisplayTester>();
+	private static ArrayDeque<JNifSkopeAnim>	kfDisplays				= new ArrayDeque<JNifSkopeAnim>();
 
-	private KfDisplayTester getKfDisplayer() {
+	private JNifSkopeAnim getKfDisplayer() {
 
 		// up to 5
 		while (kfDisplays.size() > MAX_KF_CANVAS3D_VISIBLE - 1) {
-			KfDisplayTester ndt = kfDisplays.removeFirst();
+			JNifSkopeAnim ndt = kfDisplays.removeFirst();
 			ndt.close();
 		}
-		KfDisplayTester kfDisplay = new KfDisplayTester(bsaFileSet);
+		JNifSkopeAnim kfDisplay = new JNifSkopeAnim(bsaFileSet);
 		kfDisplays.addLast(kfDisplay);
 
 		return kfDisplay;
@@ -835,8 +835,8 @@ public class BSADisplayFrame extends JFrame implements ActionListener, ItemListe
 		}
 		saveAnimationMenus();
 		// forget current texture source as it's likely the next open will be whole new game folder 
-		NifDisplayTester.clearTextureSource();
-		KfDisplayTester.clearTextureSource();
+		JNifSkope.clearTextureSource();
+		JNifSkopeAnim.clearTextureSource();
 		treeModel = new DefaultTreeModel(new ArchiveNode());
 		tree.setModel(treeModel);
 	}

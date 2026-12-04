@@ -49,6 +49,7 @@ import nif.NifToJ3d;
 import nif.appearance.NiGeometryAppearanceFactoryShader;
 import nif.character.NifJ3dSkeletonRoot;
 import nif.gui.util.ControllerInvokerThread;
+import nif.gui.util.NifKfFileFilter;
 import nif.j3d.J3dNiAVObject;
 import nif.j3d.J3dNiSkinInstance;
 import nif.j3d.animation.J3dNiGeomMorpherController;
@@ -95,6 +96,9 @@ public class RECODisplayTester {
 	private boolean						spin					= false;
 
 	private SimpleUniverse				simpleUniverse;
+	
+	private BranchGroup					rootGroup				= new BranchGroup();
+	private TransformGroup				rootTransformGroup		= new TransformGroup();
 
 	private AmbientLight				ambLight;
 	private DirectionalLight			dirLight;
@@ -225,7 +229,7 @@ public class RECODisplayTester {
 		modelGroup.setCapability(Group.ALLOW_CHILDREN_WRITE);
 		
 		simpleCameraHandler = new SimpleCameraHandler(simpleUniverse.getViewingPlatform(), simpleUniverse.getCanvas(),
-				modelGroup, rotateTransformGroup, false);
+				modelGroup, null, rotateTransformGroup, false);
 
 		// Create ambient light	and add it
 		Color3f alColor = new Color3f(0.5f, 0.5f, 0.5f);
