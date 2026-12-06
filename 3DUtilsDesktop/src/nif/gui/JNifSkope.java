@@ -7,26 +7,21 @@ import java.util.List;
 
 import org.jogamp.java3d.Alpha;
 import org.jogamp.java3d.AmbientLight;
-import org.jogamp.java3d.Appearance;
 import org.jogamp.java3d.BoundingSphere;
 import org.jogamp.java3d.Bounds;
 import org.jogamp.java3d.BranchGroup;
 import org.jogamp.java3d.Canvas3D;
 import org.jogamp.java3d.DirectionalLight;
-import org.jogamp.java3d.GeometryArray;
 import org.jogamp.java3d.Group;
 import org.jogamp.java3d.JoglesPipeline;
 import org.jogamp.java3d.Light;
-import org.jogamp.java3d.LineArray;
 import org.jogamp.java3d.Node;
 import org.jogamp.java3d.PointLight;
 import org.jogamp.java3d.RotationInterpolator;
-import org.jogamp.java3d.Shape3D;
 import org.jogamp.java3d.SpotLight;
 import org.jogamp.java3d.Transform3D;
 import org.jogamp.java3d.TransformGroup;
 import org.jogamp.java3d.utils.shader.Cube;
-import org.jogamp.java3d.utils.shader.SimpleShaderAppearance;
 import org.jogamp.java3d.utils.universe.SimpleUniverse;
 import org.jogamp.vecmath.Color3f;
 import org.jogamp.vecmath.Point3d;
@@ -49,6 +44,7 @@ import nif.NifToJ3d;
 import nif.appearance.NiGeometryAppearanceFactoryShader;
 import nif.character.NifJ3dSkeletonRoot;
 import nif.gui.util.ControllerInvokerThread;
+import nif.gui.util.XZGrid;
 import nif.j3d.J3dNiAVObject;
 import nif.j3d.J3dNiSkinInstance;
 import nif.j3d.animation.J3dNiGeomMorpherController;
@@ -66,16 +62,16 @@ import utils.source.MeshSource;
 import utils.source.TextureSource;
 
 public class JNifSkope {
-	public static boolean				ADD_LIGHT_LOCATION_BOX	= true;
-	protected SimpleCameraHandler			simpleCameraHandler;
+	public static boolean				ADD_LIGHT_LOCATION_BOX		= true;
+	protected SimpleCameraHandler		simpleCameraHandler;
 	private MyKeyboardMover				modelKeyboardMover;
 
-	private TransformGroup				spinTransformGroup		= new TransformGroup();
+	private TransformGroup				spinTransformGroup			= new TransformGroup();
 
-	private TransformGroup				rotateTransformGroup	= new TransformGroup();
+	private TransformGroup				modelRotateTransformGroup	= new TransformGroup();
 
-	private TransformGroup				modelTransformGroup		= new TransformGroup();
-	protected BranchGroup					modelGroup				= new BranchGroup();
+	private TransformGroup				modelTransformGroup			= new TransformGroup();
+	protected BranchGroup				modelGroup					= new BranchGroup();
 
 	private TransformGroup				light1CenterTrans;
 	private TransformGroup				light1RadiusTrans;
@@ -84,27 +80,27 @@ public class JNifSkope {
 
 	private SpinTransform				spinTransform;
 
-	private boolean						showHavok				= false;
+	private boolean						showHavok					= false;
 
-	private boolean						showVisual				= true;
+	private boolean						showVisual					= true;
 
-	private boolean						animateModel			= true;
+	private boolean						animateModel				= true;
 
-	private boolean						spin					= false;
+	private boolean						spin						= false;
 
 	protected SimpleUniverse			simpleUniverse;
 
-	private BranchGroup					rootGroup				= new BranchGroup();
-	private TransformGroup				rootTransformGroup		= new TransformGroup();
+	private BranchGroup					rootGroup					= new BranchGroup();
+	private TransformGroup				worldRotateTransformGroup	= new TransformGroup();
 
 	private AmbientLight				ambLight;
 	private DirectionalLight			dirLight;
 	private PointLight					pointLight;
 	private SpotLight					spotLight;
 
-	protected static MeshSource			meshSource				= null;
-	protected static TextureSource		textureSource			= null;
-	private static BsaMaterialsSource	materialsSource			= null;
+	protected static MeshSource			meshSource					= null;
+	protected static TextureSource		textureSource				= null;
+	private static BsaMaterialsSource	materialsSource				= null;
 
 	public JNifSkope(BSAFileSetWithStatus parentBsaFileSet) {
 
@@ -193,22 +189,22 @@ public class JNifSkope {
 
 		modelTransformGroup.setCapability(TransformGroup.ALLOW_TRANSFORM_READ);
 		modelTransformGroup.setCapability(TransformGroup.ALLOW_TRANSFORM_WRITE);
-		modelTransformGroup.addChild(rotateTransformGroup);
+		modelTransformGroup.addChild(modelRotateTransformGroup);
 		modelKeyboardMover = new MyKeyboardMover(canvas3D, modelTransformGroup);
 
-		rotateTransformGroup.addChild(modelGroup);
+		modelRotateTransformGroup.addChild(modelGroup);
 
 		modelGroup.setCapability(Group.ALLOW_CHILDREN_EXTEND);
 		modelGroup.setCapability(Group.ALLOW_CHILDREN_WRITE);
 
 		simpleCameraHandler = new SimpleCameraHandler(simpleUniverse.getViewingPlatform(), simpleUniverse.getCanvas(),
-				modelGroup, rootTransformGroup, rotateTransformGroup, false);
+				modelGroup, worldRotateTransformGroup, modelRotateTransformGroup, false);
 
 		//FIXME: I need to closely match the nifskope lighting options, including no lighting etc!
 
 		//NOTE!! this MUST match NifSkope for ease of shader comparision
 		// Create ambient light	and add it
-		Color3f alColor = new Color3f(0.1f, 0.1f, 0.1f);//middle of slider seems pretty dark to me
+		Color3f alColor = new Color3f(1f, 1f, 1f);//empirical, so I need to review why white results in much less
 		ambLight = new AmbientLight(true, alColor);
 		ambLight.setCapability(Light.ALLOW_INFLUENCING_BOUNDS_WRITE);
 		ambLight.setCapability(Light.ALLOW_STATE_WRITE);
@@ -225,7 +221,7 @@ public class JNifSkope {
 		// interestingly the LightDir color suggest overhead is from forward, but the light result is above
 
 		//NOTE!! this MUST match NifSkope for ease of shader comparison
-		Color3f dlColor = new Color3f(0.5f, 0.5f, 0.5f);//middle of the slider
+		Color3f dlColor = new Color3f(1f, 1f, 1f);//empirical, so I need to review why white results in much less
 		dirLight = new DirectionalLight(true, dlColor, new Vector3f(0f, 1f, 0f)); // debug this is position not direction
 		dirLight.setCapability(Light.ALLOW_INFLUENCING_BOUNDS_WRITE);
 		dirLight.setCapability(Light.ALLOW_STATE_WRITE);
@@ -325,9 +321,9 @@ public class JNifSkope {
 		spinTransform.setEnable(false);
 		rootGroup.addChild(spinTransform);
 
-		rootTransformGroup.addChild(rootGroup);
+		worldRotateTransformGroup.addChild(rootGroup);
 		BranchGroup topBG = new BranchGroup();
-		topBG.addChild(rootTransformGroup);
+		topBG.addChild(worldRotateTransformGroup);
 		topBG.addChild(simpleCameraHandler);
 		simpleUniverse.addBranchGraph(topBG);
 
@@ -335,8 +331,6 @@ public class JNifSkope {
 
 		simpleUniverse.getCanvas().getGLWindow().addKeyListener(new KeyHandler());
 	}
-
-	
 
 	public static void clearTextureSource() {
 		textureSource = null;
@@ -533,7 +527,7 @@ public class JNifSkope {
 
 			// add a simple grid
 			boundsWidth = boundsWidth < 10 ? 10 : boundsWidth;//min 20m across +10 and -10
-			rootGroup.addChild(createGrid(boundsWidth, 10));
+			rootGroup.addChild(XZGrid.createGrid(boundsWidth, 10));
 
 			spinTransform.setEnable(spin);
 
@@ -556,126 +550,6 @@ public class JNifSkope {
 		Canvas3D c = simpleUniverse.getCanvas();
 		c.removeNotify();
 		c.getGLWindow().destroy();
-	}
-	
-	/**
-	 * 
-	 * @param gridWidth gridWidth meters across half grid (half in + and half in -)
-	 * @param gridLinesCount gridLinesCount both in positive and negative so total lines is *2+1
-	 * @return BranchGroup with a lovely grid on it
-	 */
-	private static BranchGroup createGrid(float gridWidth, int gridLinesCount) {
-
-		float lineGap = gridWidth / gridLinesCount; //(notice gridLinesCount is +- but gridWidth is used +- as well)
-
-		Shape3D grid = new Shape3D();
-		Color3f color = new Color3f(0.5f, 0.5f, 0.5f);
-		Appearance app = new SimpleShaderAppearance(color);
-		grid.setAppearance(app);
-
-		int linesCount = gridLinesCount * 2; // skipped 0,0 
-		int vertexCount = linesCount * 2 * 2; //linesCount in x then linesCount in z, by pairs
-		float[] coord = new float[vertexCount * 3];
-		float[] colors = new float[vertexCount * 4];
-
-		//not indexed notice
-		int vertexFormat = GeometryArray.COORDINATES | GeometryArray.COLOR_4 | GeometryArray.BY_REFERENCE;
-		LineArray gridGeometryArray = new LineArray(vertexCount, vertexFormat);
-
-		int idx = 0;
-		for (int x = -gridLinesCount; x <= gridLinesCount; x++) {
-			if (x != 0) {
-				coord[idx++] = x * lineGap;
-				coord[idx++] = 0;//y
-				coord[idx++] = -gridWidth;
-				coord[idx++] = x * lineGap;
-				coord[idx++] = 0;//y
-				coord[idx++] = gridWidth;
-			}
-
-		}
-		for (int z = -gridLinesCount; z <= gridLinesCount; z++) {
-			if (z != 0) {
-				coord[idx++] = -gridWidth;
-				coord[idx++] = 0;//y
-				coord[idx++] = z * lineGap;
-				coord[idx++] = gridWidth;
-				coord[idx++] = 0;//y
-				coord[idx++] = z * lineGap;
-			}
-		}
-
-		gridGeometryArray.setCoordRefFloat(coord);
-		gridGeometryArray.setColorRefFloat(colors);
-
-		grid.setGeometry(gridGeometryArray);
-
-		BranchGroup bg = new BranchGroup();
-		bg.addChild(grid);
-
-		//X line
-		grid = new Shape3D();
-		color = new Color3f(0.0f, 1.0f, 0.0f);
-		app = new SimpleShaderAppearance(color);
-		grid.setAppearance(app);
-
-		linesCount = 1; // skipped 0,0 
-		vertexCount = 2;
-		coord = new float[vertexCount * 3];
-		colors = new float[vertexCount * 4];
-
-		//not indexed notice
-		vertexFormat = GeometryArray.COORDINATES | GeometryArray.COLOR_4 | GeometryArray.BY_REFERENCE;
-		gridGeometryArray = new LineArray(vertexCount, vertexFormat);
-
-		idx = 0;
-		int x = 0;
-		coord[idx++] = x * lineGap;
-		coord[idx++] = 0;//y
-		coord[idx++] = -gridWidth;
-		coord[idx++] = x * lineGap;
-		coord[idx++] = 0;//y
-		coord[idx++] = gridWidth;
-
-		gridGeometryArray.setCoordRefFloat(coord);
-		gridGeometryArray.setColorRefFloat(colors);
-
-		grid.setGeometry(gridGeometryArray);
-
-		bg.addChild(grid);
-
-		//Z line
-		grid = new Shape3D();
-		color = new Color3f(1.0f, 0.0f, 0.0f);
-		app = new SimpleShaderAppearance(color);
-		grid.setAppearance(app);
-
-		linesCount = 1; // skipped 0,0 
-		vertexCount = 2;
-		coord = new float[vertexCount * 3];
-		colors = new float[vertexCount * 4];
-
-		//not indexed notice
-		vertexFormat = GeometryArray.COORDINATES | GeometryArray.COLOR_4 | GeometryArray.BY_REFERENCE;
-		gridGeometryArray = new LineArray(vertexCount, vertexFormat);
-
-		idx = 0;
-		int z = 0;
-		coord[idx++] = -gridWidth;
-		coord[idx++] = 0;//y
-		coord[idx++] = z * lineGap;
-		coord[idx++] = gridWidth;
-		coord[idx++] = 0;//y
-		coord[idx++] = z * lineGap;
-
-		gridGeometryArray.setCoordRefFloat(coord);
-		gridGeometryArray.setColorRefFloat(colors);
-
-		grid.setGeometry(gridGeometryArray);
-
-		bg.addChild(grid);
-
-		return bg;
 	}
 
 	private class KeyHandler extends KeyAdapter {
