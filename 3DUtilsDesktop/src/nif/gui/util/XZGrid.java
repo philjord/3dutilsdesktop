@@ -65,9 +65,9 @@ public class XZGrid {
 		BranchGroup bg = new BranchGroup();
 		bg.addChild(grid);
 
-		//Z line, green
+		//Z line, blue, because xyz = rgb so z=b (In nif this is y=g)
 		grid = new Shape3D();
-		color = new Color3f(0.0f, 1.0f, 0.0f);
+		color = new Color3f(0.0f, 0.0f, 1.0f);
 		app = new SimpleShaderAppearance(color);
 		grid.setAppearance(app);
 
@@ -81,7 +81,7 @@ public class XZGrid {
 		gridGeometryArray = new LineArray(vertexCount, vertexFormat);
 
 		idx = 0;
-		// main Z line, green ( line at X==0 means along Z)
+		// main Z line, blue ( line at X==0 means along Z)
 		coord[idx++] = 0;//x
 		coord[idx++] = 0;//y
 		coord[idx++] = -gridWidth;
@@ -208,6 +208,63 @@ public class XZGrid {
 		coord[idx++] = gridWidth + (symbolSize * 3.25f);//x
 		coord[idx++] = 0;//y
 		coord[idx++] = -(symbolSize * 0.25f);//z
+
+		gridGeometryArray.setCoordRefFloat(coord);
+		gridGeometryArray.setColorRefFloat(colors);
+
+		grid.setGeometry(gridGeometryArray);
+
+		bg.addChild(grid);
+
+		//main Y line, green, very small, just for reminder
+		grid = new Shape3D();
+		color = new Color3f(0.0f, 1.0f, 0.0f);
+		app = new SimpleShaderAppearance(color);
+		grid.setAppearance(app);
+
+		linesCount = 4;
+		vertexCount = linesCount * 2;
+		coord = new float[vertexCount * 3];
+		colors = new float[vertexCount * 4];
+
+		//not indexed notice
+		vertexFormat = GeometryArray.COORDINATES | GeometryArray.COLOR_4 | GeometryArray.BY_REFERENCE;
+		gridGeometryArray = new LineArray(vertexCount, vertexFormat);
+
+		idx = 0;
+		gridWidth = gridWidth / 40f;
+		symbolSize = symbolSize / 5f;
+		// main Y line, green, very small, just for reminder 
+		coord[idx++] = 0;
+		coord[idx++] = -gridWidth;//y
+		coord[idx++] = 0;//z
+		coord[idx++] = 0;
+		coord[idx++] = gridWidth;//y
+		coord[idx++] = 0;//z
+
+		// + line1
+		coord[idx++] = 0;//x
+		coord[idx++] = gridWidth + (symbolSize * 1);//y
+		coord[idx++] = 0;//z
+		coord[idx++] = 0;//x
+		coord[idx++] = gridWidth + (symbolSize * 2);//y
+		coord[idx++] = 0;//z
+
+		// + line2
+		coord[idx++] = 0;//x
+		coord[idx++] = gridWidth + (symbolSize * 1.5f);//y
+		coord[idx++] = (symbolSize * 0.5f);//z
+		coord[idx++] = 0;//x
+		coord[idx++] = gridWidth + (symbolSize * 1.5f);//y
+		coord[idx++] = -(symbolSize * 0.5f);//z
+
+		// - line1
+		coord[idx++] = 0;//x
+		coord[idx++] = -gridWidth - (symbolSize * 1);//y
+		coord[idx++] = 0;//z
+		coord[idx++] = 0;//x
+		coord[idx++] = -gridWidth - (symbolSize * 2);//y
+		coord[idx++] = 0;//z
 
 		gridGeometryArray.setCoordRefFloat(coord);
 		gridGeometryArray.setColorRefFloat(colors);
