@@ -201,15 +201,27 @@ public class JNifSkope {
 				modelGroup, worldRotateTransformGroup, modelRotateTransformGroup, false);
 
 		//FIXME: I need to closely match the nifskope lighting options, including no lighting etc!
-
+		
+		// here is a bunch of kick off point camera angle toneMapping brightness lightColor etc
+		//https://github.com/fo76utils/nifskope/blob/develop/src/glview.h#L64
+		
 		//NOTE!! this MUST match NifSkope for ease of shader comparision
 		// Create ambient light	and add it
+		// the code below suggests 0.4,0.4,0.4
+		//https://github.com/fo76utils/nifskope/blob/develop/src/gl/glproperty.cpp#L655
+		// but the globals suggest 1,1,1
+		//https://github.com/fo76utils/nifskope/blob/develop/src/gl/glcontext.cpp#L803
+		//but this one asks for them from the mat_amb
+		//https://github.com/fo76utils/nifskope/blob/develop/src/glview.cpp#L577
+		//  
+		
 		Color3f alColor = new Color3f(1f, 1f, 1f);//empirical, so I need to review why white results in much less
 		ambLight = new AmbientLight(true, alColor);
 		ambLight.setCapability(Light.ALLOW_INFLUENCING_BOUNDS_WRITE);
 		ambLight.setCapability(Light.ALLOW_STATE_WRITE);
 		ambLight.setEnable(true);
 		ambLight.setInfluencingBounds(new BoundingSphere(new Point3d(0.0, 0.0, 0.0), Double.POSITIVE_INFINITY));
+		rootGroup.addChild(ambLight);
 
 		//FIXME: a dir light must always have a fixed dir why is it moving on this damn test
 		//FIXME: recall normals code in shader not touched, possibly that's fine
@@ -221,14 +233,15 @@ public class JNifSkope {
 		// interestingly the LightDir color suggest overhead is from forward, but the light result is above
 
 		//NOTE!! this MUST match NifSkope for ease of shader comparison
+		//https://github.com/fo76utils/nifskope/blob/develop/src/glview.cpp#L540
 		Color3f dlColor = new Color3f(1f, 1f, 1f);//empirical, so I need to review why white results in much less
+
 		dirLight = new DirectionalLight(true, dlColor, new Vector3f(0f, 1f, 0f)); // debug this is position not direction
 		dirLight.setCapability(Light.ALLOW_INFLUENCING_BOUNDS_WRITE);
 		dirLight.setCapability(Light.ALLOW_STATE_WRITE);
 		dirLight.setEnable(true);
 		dirLight.setInfluencingBounds(new BoundingSphere(new Point3d(0.0, 0.0, 0.0), Double.POSITIVE_INFINITY));
 
-		rootGroup.addChild(ambLight);
 		rootGroup.addChild(dirLight);
 
 		//static point light
